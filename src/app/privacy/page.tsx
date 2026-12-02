@@ -1,3 +1,5 @@
+import { ConsentChoice } from '@/components/app/consent-banner';
+import { GA_MEASUREMENT_ID } from '@/lib/analytics';
 import { ContactLine, LEGAL_CONTACT, LegalPage } from '@/components/landing/legal-page';
 import { REPO_URL } from '@/components/landing/site';
 
@@ -10,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
 	return (
-		<LegalPage title="Privacy Policy" updated="2026-11-27">
+		<LegalPage title="Privacy Policy" updated="2026-12-02">
 			<section>
 				<p>
 					wakacraft is an open-source time tracker. This page describes what the hosted instance at wakacraft.tech
@@ -100,6 +102,27 @@ export default function PrivacyPage() {
 					within about an hour.
 				</p>
 			</section>
+
+			{GA_MEASUREMENT_ID ? (
+				<section id="analytics">
+					<h2>Analytics</h2>
+					<p>
+						The site uses Google Analytics to count visits and see which pages and features people use, such as how
+						often a GitHub Wrapped is shared. If you choose &quot;Allow&quot; in the banner, it stores cookies that
+						recognise your browser across visits. Before you choose, and if you decline, it sets no cookies, but Google
+						still receives a request for each page view and event (the page address, referrer, browser and IP address)
+						with no identifier that links your visits. It doesn&apos;t run inside the GitHub Wrapped player embedded in
+						X posts. Advertising features and Google Signals are off. Google processes this data as described in{' '}
+						<a href="https://policies.google.com/technologies/partner-sites">
+							How Google uses information from sites that use its services
+						</a>
+						.
+					</p>
+					<p>
+						<ConsentChoice />
+					</p>
+				</section>
+			) : null}
 
 			<section>
 				<h2>Changes and contact</h2>

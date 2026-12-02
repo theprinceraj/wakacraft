@@ -5,8 +5,12 @@ import { Check, Download, Link2, Share2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 
 import { useCopy } from '@/components/app/use-copy';
+import { track } from '@/lib/analytics';
 
 const noop = () => () => undefined;
+
+/** GA4's recommended share event, one per button. */
+const shared = (method: string) => track('share', { method, content_type: 'github_wrapped' });
 
 const button =
 	'inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none';
@@ -59,6 +63,8 @@ export function ShareActions({
 					? { title: 'GitHub Wrapped', text: `${text} ${url}`, files: [ready] }
 					: { title: 'GitHub Wrapped', text, url },
 			)
+			// Counted once it went through, not when the sheet was dismissed.
+			.then(() => shared('native'))
 			.catch((error: unknown) => {
 				// Dismissing the sheet is an AbortError; anything else (blocked, unsupported target) copies the link instead.
 				if (!(error instanceof DOMException && error.name === 'AbortError')) copy(url);
@@ -71,7 +77,10 @@ export function ShareActions({
 		<div className="flex flex-wrap items-center gap-3">
 			<button
 				type="button"
-				onClick={() => copy(url)}
+				onClick={() => {
+					shared('copy_link');
+					copy(url);
+				}}
 				className={`${button} bg-primary text-primary-foreground hover:bg-primary/90`}
 			>
 				{copied ? <Check className="size-4" /> : <Link2 className="size-4" />}
@@ -79,6 +88,7 @@ export function ShareActions({
 			</button>
 			<a
 				href={x}
+				onClick={() => shared('x')}
 				target="_blank"
 				rel="noreferrer"
 				className={`${button} bg-foreground text-background hover:bg-foreground/85`}
@@ -87,6 +97,7 @@ export function ShareActions({
 			</a>
 			<a
 				href={linkedin}
+				onClick={() => shared('linkedin')}
 				target="_blank"
 				rel="noreferrer"
 				className={`${button} shadow-[inset_0_0_0_1px_var(--input)] hover:bg-accent`}
@@ -96,6 +107,7 @@ export function ShareActions({
 			<a
 				href={imageUrl}
 				download={imageName}
+				onClick={() => shared('download_image')}
 				className={`${button} shadow-[inset_0_0_0_1px_var(--input)] hover:bg-accent`}
 			>
 				<Download className="size-4" /> Download image
