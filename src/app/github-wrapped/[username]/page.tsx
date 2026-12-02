@@ -20,28 +20,13 @@ import { connectMongo } from '@/lib/mongo/connection';
 import { PUBLIC_ORIGIN } from '@/lib/public-origin';
 import { cn } from '@/lib/utils';
 import { GithubWrappedError } from '@/server/github-wrapped/github-wrapped.client';
-import { GithubLoginSchema, GithubWrappedYearSchema } from '@/server/github-wrapped/github-wrapped.request.dto';
+import { loginFromSegment, yearFromQuery } from '@/server/github-wrapped/github-wrapped.request.dto';
 import { githubWrappedService } from '@/server/github-wrapped/github-wrapped.service';
 
 import type { GithubWrapped } from '@/server/github-wrapped/derive';
 import type { Metadata } from 'next';
 
 type Props = PageProps<'/github-wrapped/[username]'>;
-
-/** The login in the URL, or null when it isn't valid percent-encoding or a possible GitHub username. */
-const loginOf = (segment: string) => {
-	try {
-		const parsed = GithubLoginSchema.safeParse(decodeURIComponent(segment));
-		return parsed.success ? parsed.data : null;
-	} catch {
-		return null;
-	}
-};
-
-const yearOf = (value: string | string[] | undefined) => {
-	const parsed = GithubWrappedYearSchema.safeParse(value);
-	return parsed.success ? parsed.data : undefined;
-};
 
 /**
  * Rate limit, then load: once per request, shared by the metadata and the page so neither can reach GitHub
@@ -54,10 +39,10 @@ const lookUp = cache(async (login: string, year: number) => {
 });
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
-	const login = loginOf((await params).username);
+	const login = loginFromSegment((await params).username);
 	if (!login) return { title: 'GitHub Wrapped' };
 	await connection();
-	const year = githubWrappedService.clampYear(yearOf((await searchParams).year));
+	const year = githubWrappedService.clampYear(yearFromQuery((await searchParams).year));
 	const result = await lookUp(login, year).catch(() => null);
 	const wrapped = result?.status === 'ok' ? result.wrapped : null;
 
@@ -65,11 +50,36 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 	const description = wrapped
 		? `${wrapped.total.toLocaleString('en-US')} contributions, a ${wrapped.longestStreak?.days ?? 0}-day streak and one coding personality: ${wrapped.archetype.title}. Get yours.`
 		: 'Your year on GitHub, wrapped: streaks, best days, top repositories and your coding personality.';
+	// Always explicit: a link shared in December must still show that year after New Year.
+	const query = `?year=${year}`;
+	const image = {
+		url: `/github-wrapped/${wrapped?.login ?? login}/skyline.png${query}`,
+		width: 1200,
+		height: 630,
+		alt: wrapped ? `${title}: a skyline of ${wrapped.total.toLocaleString('en-US')} contributions` : title,
+	};
+	// A player card: X shows the image with a play button and, on desktop web, swaps in the live skyline when it's
+	// pressed (X frames the embed inside its own cards-frame); the apps keep the image. X only frames https players.
+	// The player's tags go in `other`: Next's `players` also emits twitter:player:stream, which is for raw video and
+	// would mislabel this page.
+	const player =
+		wrapped && PUBLIC_ORIGIN.startsWith('https://')
+			? `${PUBLIC_ORIGIN}/github-wrapped/${wrapped.login}/embed${query}`
+			: null;
 	return {
 		title,
 		description,
-		openGraph: { type: 'website', siteName: 'wakacraft', title, description },
-		twitter: { card: 'summary_large_image', title, description },
+		openGraph: { type: 'website', siteName: 'wakacraft', title, description, images: [image] },
+		twitter: player
+			? { card: 'player', title, description, images: [image], players: [] }
+			: { card: 'summary_large_image', title, description, images: [image] },
+		other: player
+			? {
+					'twitter:player': player,
+					'twitter:player:width': '1200',
+					'twitter:player:height': '675',
+				}
+			: undefined,
 	};
 }
 
@@ -121,10 +131,10 @@ function Problem({ title, children }: { title: string; children: React.ReactNode
 }
 
 async function Wrapped({ params, searchParams }: Pick<Props, 'params' | 'searchParams'>) {
-	const login = loginOf((await params).username);
+	const login = loginFromSegment((await params).username);
 	if (!login) notFound();
 	await connection();
-	const year = githubWrappedService.clampYear(yearOf((await searchParams).year));
+	const year = githubWrappedService.clampYear(yearFromQuery((await searchParams).year));
 
 	let result;
 	try {
@@ -165,7 +175,8 @@ function Eyebrow({ children, className }: { children: React.ReactNode; className
 
 function Story({ wrapped: w }: { wrapped: GithubWrapped }) {
 	const display = w.name ?? `@${w.login}`;
-	const url = `${PUBLIC_ORIGIN}/github-wrapped/${w.login}${w.year === githubWrappedService.currentYear() ? '' : `?year=${w.year}`}`;
+	// The year is always in shared links, so a December share still shows that year after New Year.
+	const url = `${PUBLIC_ORIGIN}/github-wrapped/${w.login}?year=${w.year}`;
 	const shareText = `My ${w.year} on GitHub: ${nf(w.total)} contributions, a ${w.longestStreak?.days ?? 0}-day streak, and apparently I'm "${w.archetype.title}". Get your GitHub Wrapped:`;
 	const years = Array.from(
 		{ length: Math.min(6, githubWrappedService.currentYear() - w.memberSince + 1) },
@@ -529,7 +540,12 @@ function Story({ wrapped: w }: { wrapped: GithubWrapped }) {
 					<Eyebrow>Pass it on</Eyebrow>
 					<p className="mt-3 text-2xl font-semibold tracking-[-0.03em]">Share your Wrapped</p>
 					<div className="mt-6">
-						<ShareActions url={url} text={shareText} />
+						<ShareActions
+							url={url}
+							text={shareText}
+							imageUrl={`/github-wrapped/${w.login}/skyline.png?year=${w.year}`}
+							imageName={`github-wrapped-${w.login}-${w.year}.png`}
+						/>
 					</div>
 				</div>
 				<div className="w-full max-w-md lg:max-w-sm lg:flex-1">
