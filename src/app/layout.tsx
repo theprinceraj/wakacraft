@@ -1,7 +1,6 @@
 import { Geist, Geist_Mono } from 'next/font/google';
-import Script from 'next/script';
 
-import { ConsentBanner } from '@/components/app/consent-banner';
+import { AnalyticsScript, ConsentBanner } from '@/components/app/consent-banner';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { GA_MEASUREMENT_ID, gaBootstrapScript } from '@/lib/analytics';
@@ -47,10 +46,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
 				<Toaster position="bottom-right" />
 				{GA_MEASUREMENT_ID ? (
 					<>
-						<Script
-							src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
-							strategy="afterInteractive"
-						/>
+						<AnalyticsScript id={GA_MEASUREMENT_ID} />
 						<ConsentBanner />
 					</>
 				) : null}

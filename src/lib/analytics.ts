@@ -1,7 +1,8 @@
 /**
  * Google Analytics 4 with Consent Mode v2. Off unless NEXT_PUBLIC_GA_MEASUREMENT_ID is set, so self-hosted copies
- * and local development send nothing. Until a visitor accepts, every consent signal is denied: gtag sends cookieless
- * pings and stores nothing on the device. Ads signals are never granted; wakacraft runs no ads.
+ * and local development send nothing. Until a visitor accepts, every consent signal is denied: gtag stores nothing on
+ * the device and sends only cookieless pings. Ads signals and Google Signals are never on; wakacraft runs no ads.
+ * Nothing loads inside frames: the GitHub Wrapped skyline plays inside X posts, whose viewers never see the banner.
  */
 
 declare global {
@@ -11,7 +12,9 @@ declare global {
 	}
 }
 
-export const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() || null;
+const configuredId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim();
+/** Validated, since it's written into an inline script and a URL. */
+export const GA_MEASUREMENT_ID = configuredId && /^G-[A-Z0-9]+$/.test(configuredId) ? configuredId : null;
 
 /** localStorage key holding the visitor's choice: 'granted' or 'denied'. Absent until they choose. */
 export const CONSENT_KEY = 'analytics-consent';
@@ -24,6 +27,7 @@ export type Consent = 'granted' | 'denied';
  * the first hit. A visitor who accepted earlier starts granted.
  */
 export const gaBootstrapScript = (id: string) => `(() => {
+	if (window.self !== window.top) return;
 	window.dataLayer = window.dataLayer || [];
 	window.gtag = function gtag() { window.dataLayer.push(arguments); };
 	let stored = null;
@@ -35,26 +39,35 @@ export const gaBootstrapScript = (id: string) => `(() => {
 		analytics_storage: stored === 'granted' ? 'granted' : 'denied',
 	});
 	gtag('js', new Date());
-	gtag('config', ${JSON.stringify(id)});
+	gtag('config', '${id}', { allow_google_signals: false, allow_ad_personalization_signals: false });
+	// A choice made in another tab applies here too, so withdrawing consent there stops this tab writing cookies.
+	window.addEventListener('storage', (event) => {
+		if (event.key !== '${CONSENT_KEY}') return;
+		gtag('consent', 'update', { analytics_storage: event.newValue === 'granted' ? 'granted' : 'denied' });
+	});
 })();`;
 
-/** The stored choice, or null before the visitor has made one (or when storage is unavailable). */
+/** The choice when storage is blocked, so it still holds (and the banner closes) for the rest of the visit. */
+let memoryConsent: Consent | null = null;
+
+/** The stored choice, or null before the visitor has made one. */
 export function readConsent(): Consent | null {
 	try {
 		const value = localStorage.getItem(CONSENT_KEY);
-		return value === 'granted' || value === 'denied' ? value : null;
+		return value === 'granted' || value === 'denied' ? value : memoryConsent;
 	} catch {
-		return null;
+		return memoryConsent;
 	}
 }
 
 /** Records the choice (null forgets it, so the banner asks again) and tells gtag straight away. */
 export function setConsent(consent: Consent | null) {
+	memoryConsent = consent;
 	try {
 		if (consent) localStorage.setItem(CONSENT_KEY, consent);
 		else localStorage.removeItem(CONSENT_KEY);
 	} catch {
-		// Storage blocked: the choice holds for this page only.
+		// Storage blocked: memoryConsent keeps the choice for this visit.
 	}
 	window.gtag?.('consent', 'update', { analytics_storage: consent === 'granted' ? 'granted' : 'denied' });
 	if (consent !== 'granted') clearAnalyticsCookies();
@@ -84,6 +97,9 @@ export function subscribeConsent(onChange: () => void) {
 		window.removeEventListener('storage', onChange);
 	};
 }
+
+/** True inside an iframe (e.g. the skyline player in an X post), where analytics stays off. */
+export const inFrame = () => window.self !== window.top;
 
 /** A GA4 event; a no-op when analytics is off. */
 export function track(event: string, params?: Record<string, string | number>) {

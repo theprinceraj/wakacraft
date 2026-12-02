@@ -1,4 +1,5 @@
 import { ConsentChoice } from '@/components/app/consent-banner';
+import { GA_MEASUREMENT_ID } from '@/lib/analytics';
 import { ContactLine, LEGAL_CONTACT, LegalPage } from '@/components/landing/legal-page';
 import { REPO_URL } from '@/components/landing/site';
 
@@ -92,9 +93,9 @@ export default function PrivacyPage() {
 			<section>
 				<h2>Sharing and tracking</h2>
 				<p>
-					We do not sell your data and do not run advertising trackers; analytics is covered below. The hosted instance
-					keeps its data with its hosting and database providers. GitHub and Google are used for sign-in, and GitHub
-					also for the commit listings described above. The WakaTime API is called only during an import you start.
+					We do not sell your data and do not run advertising trackers. The hosted instance keeps its data with its
+					hosting and database providers. GitHub and Google are used for sign-in, and GitHub also for the commit
+					listings described above. The WakaTime API is called only during an import you start.
 				</p>
 				<p>
 					To enforce rate limits, client IP addresses are briefly used as keys in request counters. The counters expire
@@ -102,23 +103,26 @@ export default function PrivacyPage() {
 				</p>
 			</section>
 
-			<section id="analytics">
-				<h2>Analytics</h2>
-				<p>
-					The site uses Google Analytics to count visits and see which pages and features people use, such as how often
-					a GitHub Wrapped is shared. It runs in Consent Mode: until you choose &quot;Allow&quot; in the banner, it sets
-					no cookies and sends Google only cookieless, aggregate signals. If you allow it, Google Analytics stores
-					cookies that recognise your browser across visits. Advertising features are off, and nothing is shared for
-					ads. Google processes this data as described in{' '}
-					<a href="https://policies.google.com/technologies/partner-sites">
-						How Google uses information from sites that use its services
-					</a>
-					.
-				</p>
-				<p>
-					<ConsentChoice />
-				</p>
-			</section>
+			{GA_MEASUREMENT_ID ? (
+				<section id="analytics">
+					<h2>Analytics</h2>
+					<p>
+						The site uses Google Analytics to count visits and see which pages and features people use, such as how
+						often a GitHub Wrapped is shared. If you choose &quot;Allow&quot; in the banner, it stores cookies that
+						recognise your browser across visits. Before you choose, and if you decline, it sets no cookies, but Google
+						still receives a request for each page view and event (the page address, referrer, browser and IP address)
+						with no identifier that links your visits. It doesn&apos;t run inside the GitHub Wrapped player embedded in
+						X posts. Advertising features and Google Signals are off. Google processes this data as described in{' '}
+						<a href="https://policies.google.com/technologies/partner-sites">
+							How Google uses information from sites that use its services
+						</a>
+						.
+					</p>
+					<p>
+						<ConsentChoice />
+					</p>
+				</section>
+			) : null}
 
 			<section>
 				<h2>Changes and contact</h2>

@@ -54,7 +54,6 @@ export function ShareActions({
 	}, [canShare, imageName, prefetch]);
 
 	const share = () => {
-		shared('native');
 		const ready = file.current;
 		const withImage = ready && navigator.canShare?.({ files: [ready] });
 		navigator
@@ -64,6 +63,8 @@ export function ShareActions({
 					? { title: 'GitHub Wrapped', text: `${text} ${url}`, files: [ready] }
 					: { title: 'GitHub Wrapped', text, url },
 			)
+			// Counted once it went through, not when the sheet was dismissed.
+			.then(() => shared('native'))
 			.catch((error: unknown) => {
 				// Dismissing the sheet is an AbortError; anything else (blocked, unsupported target) copies the link instead.
 				if (!(error instanceof DOMException && error.name === 'AbortError')) copy(url);
