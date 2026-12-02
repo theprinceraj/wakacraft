@@ -57,8 +57,7 @@ async function Embed({ params, searchParams }: Pick<Props, 'params' | 'searchPar
 	if (!login) return <Message href={fallback}>That isn&apos;t a GitHub username.</Message>;
 	await connection();
 	const year = githubWrappedService.clampYear(yearFromQuery((await searchParams).year));
-	const pageUrlFor = (name: string) =>
-		`${PUBLIC_ORIGIN}/github-wrapped/${name}${year === githubWrappedService.currentYear() ? '' : `?year=${year}`}`;
+	const pageUrlFor = (name: string) => `${PUBLIC_ORIGIN}/github-wrapped/${name}?year=${year}`;
 
 	let result;
 	try {

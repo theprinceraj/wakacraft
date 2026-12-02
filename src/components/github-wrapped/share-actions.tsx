@@ -2,7 +2,7 @@
 
 import { Check, Download, Link2, Share2 } from 'lucide-react';
 
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 
 import { useCopy } from '@/components/app/use-copy';
 
@@ -34,28 +34,29 @@ export function ShareActions({
 		() => false,
 	);
 	// Fetched ahead of the tap: the share sheet must open straight from the click, and browsers (Safari especially)
-	// refuse navigator.share() after an awaited download.
-	const image = useRef<File | null>(null);
-	useEffect(() => {
-		if (!canShare) return;
-		const controller = new AbortController();
-		fetch(imageUrl, { signal: controller.signal })
+	// refuse navigator.share() after an awaited download. Touch devices that can share files fetch it up front, since a
+	// tap gives no warning; elsewhere it's fetched when the pointer or focus reaches the button, well before the click.
+	const image = useRef<Promise<File | null> | null>(null);
+	const file = useRef<File | null>(null);
+	const prefetch = useCallback(() => {
+		image.current ??= fetch(imageUrl)
 			.then((response) => (response.ok ? response.blob() : null))
-			.then((blob) => {
-				image.current = blob ? new File([blob], imageName, { type: 'image/png' }) : null;
-			})
-			.catch(() => undefined);
-		return () => controller.abort();
-	}, [canShare, imageUrl, imageName]);
+			.then((blob) => (file.current = blob ? new File([blob], imageName, { type: 'image/png' }) : null))
+			.catch(() => null);
+	}, [imageUrl, imageName]);
+	useEffect(() => {
+		const probe = new File([], imageName, { type: 'image/png' });
+		if (canShare && matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [probe] })) prefetch();
+	}, [canShare, imageName, prefetch]);
 
 	const share = () => {
-		const file = image.current;
-		const withImage = file && navigator.canShare?.({ files: [file] });
+		const ready = file.current;
+		const withImage = ready && navigator.canShare?.({ files: [ready] });
 		navigator
 			// Some share targets drop `url` when files are attached, so the link rides in the text too.
 			.share(
 				withImage
-					? { title: 'GitHub Wrapped', text: `${text} ${url}`, files: [file] }
+					? { title: 'GitHub Wrapped', text: `${text} ${url}`, files: [ready] }
 					: { title: 'GitHub Wrapped', text, url },
 			)
 			.catch((error: unknown) => {
@@ -103,6 +104,8 @@ export function ShareActions({
 				<button
 					type="button"
 					onClick={share}
+					onPointerEnter={prefetch}
+					onFocus={prefetch}
 					className={`${button} shadow-[inset_0_0_0_1px_var(--input)] hover:bg-accent`}
 				>
 					<Share2 className="size-4" /> More

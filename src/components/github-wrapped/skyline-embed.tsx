@@ -183,12 +183,6 @@ export function SkylineEmbed({ login, year, total, avatarUrl, archetype, streak,
 					</text>
 					<text x={1136} y={222}>{`${streak}-day streak`}</text>
 				</g>
-				<a href={pageUrl} target="_blank" rel="noreferrer" className="wk-cta">
-					<rect x={856} y={240} width={280} height={52} rx={26} fill={S.ember} />
-					<text x={996} y={273} textAnchor="middle" fontSize={22} fontWeight={600} fill="#1a1206">
-						Open the full Wrapped ↗
-					</text>
-				</a>
 
 				<text x={64} y={72} fontFamily={MONO} fontSize={24} fontWeight={700} letterSpacing={3} fill={S.ember}>
 					{`GITHUB WRAPPED ${year}`}
@@ -309,6 +303,13 @@ export function SkylineEmbed({ login, year, total, avatarUrl, archetype, streak,
 						/>
 					))}
 				</g>
+				{/* Last, so it sits above the city's hit areas, which reach up under it. */}
+				<a href={pageUrl} target="_blank" rel="noreferrer" className="wk-cta">
+					<rect x={856} y={240} width={280} height={52} rx={26} fill={S.ember} />
+					<text x={996} y={273} textAnchor="middle" fontSize={22} fontWeight={600} fill="#1a1206">
+						Open the full Wrapped ↗
+					</text>
+				</a>
 			</svg>
 			<p className="sr-only" aria-live="polite">
 				{selected === null ? '' : `Week of ${day(weeks[selected].start)}: ${weekLine(weeks[selected])}`}

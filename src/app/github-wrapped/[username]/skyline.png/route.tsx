@@ -50,10 +50,15 @@ const FONTS = [
  */
 async function avatarData(url: string): Promise<string | null> {
 	try {
-		const response = await fetch(url, { signal: AbortSignal.timeout(3000) });
-		if (!response.ok) return null;
-		const type = response.headers.get('content-type') ?? 'image/png';
-		return `data:${type};base64,${Buffer.from(await response.arrayBuffer()).toString('base64')}`;
+		// 208px is twice the drawn size: sharp, and far smaller than GitHub's default.
+		const sized = new URL(url);
+		sized.searchParams.set('s', '208');
+		const response = await fetch(sized, { signal: AbortSignal.timeout(3000) });
+		const type = response.headers.get('content-type') ?? '';
+		// An error page served with 200 would fail the render, so only images get through.
+		if (!response.ok || !type.startsWith('image/')) return null;
+		const body = await response.arrayBuffer();
+		return body.byteLength > 1_000_000 ? null : `data:${type};base64,${Buffer.from(body).toString('base64')}`;
 	} catch {
 		return null;
 	}

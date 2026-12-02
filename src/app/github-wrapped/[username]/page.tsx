@@ -50,7 +50,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 	const description = wrapped
 		? `${wrapped.total.toLocaleString('en-US')} contributions, a ${wrapped.longestStreak?.days ?? 0}-day streak and one coding personality: ${wrapped.archetype.title}. Get yours.`
 		: 'Your year on GitHub, wrapped: streaks, best days, top repositories and your coding personality.';
-	const query = year === githubWrappedService.currentYear() ? '' : `?year=${year}`;
+	// Always explicit: a link shared in December must still show that year after New Year.
+	const query = `?year=${year}`;
 	const image = {
 		url: `/github-wrapped/${wrapped?.login ?? login}/skyline.png${query}`,
 		width: 1200,
@@ -174,7 +175,8 @@ function Eyebrow({ children, className }: { children: React.ReactNode; className
 
 function Story({ wrapped: w }: { wrapped: GithubWrapped }) {
 	const display = w.name ?? `@${w.login}`;
-	const url = `${PUBLIC_ORIGIN}/github-wrapped/${w.login}${w.year === githubWrappedService.currentYear() ? '' : `?year=${w.year}`}`;
+	// The year is always in shared links, so a December share still shows that year after New Year.
+	const url = `${PUBLIC_ORIGIN}/github-wrapped/${w.login}?year=${w.year}`;
 	const shareText = `My ${w.year} on GitHub: ${nf(w.total)} contributions, a ${w.longestStreak?.days ?? 0}-day streak, and apparently I'm "${w.archetype.title}". Get your GitHub Wrapped:`;
 	const years = Array.from(
 		{ length: Math.min(6, githubWrappedService.currentYear() - w.memberSince + 1) },
@@ -541,7 +543,7 @@ function Story({ wrapped: w }: { wrapped: GithubWrapped }) {
 						<ShareActions
 							url={url}
 							text={shareText}
-							imageUrl={`/github-wrapped/${w.login}/skyline.png${w.year === githubWrappedService.currentYear() ? '' : `?year=${w.year}`}`}
+							imageUrl={`/github-wrapped/${w.login}/skyline.png?year=${w.year}`}
 							imageName={`github-wrapped-${w.login}-${w.year}.png`}
 						/>
 					</div>
