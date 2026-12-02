@@ -1,7 +1,10 @@
 import { Geist, Geist_Mono } from 'next/font/google';
+import Script from 'next/script';
 
+import { ConsentBanner } from '@/components/app/consent-banner';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { GA_MEASUREMENT_ID, gaBootstrapScript } from '@/lib/analytics';
 import { PUBLIC_ORIGIN } from '@/lib/public-origin';
 import { THEME_SCRIPT } from '@/lib/theme-script';
 
@@ -34,10 +37,23 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
 			<head>
 				{/* Light is the default; dark and "follow the system" are opt-in from the account menu. */}
 				<script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+				{/* Consent defaults before gtag.js loads; see lib/analytics.ts. */}
+				{GA_MEASUREMENT_ID ? (
+					<script dangerouslySetInnerHTML={{ __html: gaBootstrapScript(GA_MEASUREMENT_ID) }} />
+				) : null}
 			</head>
 			<body className="flex min-h-full flex-col">
 				<TooltipProvider delayDuration={150}>{children}</TooltipProvider>
 				<Toaster position="bottom-right" />
+				{GA_MEASUREMENT_ID ? (
+					<>
+						<Script
+							src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
+							strategy="afterInteractive"
+						/>
+						<ConsentBanner />
+					</>
+				) : null}
 			</body>
 		</html>
 	);
