@@ -6,7 +6,6 @@ export const GET = route(
 	{
 		auth: 'required',
 		rateLimit: 'aggregate',
-		scope: 'read_summaries',
 		params: UserParamSchema,
 		query: SummariesQuerySchema,
 	},

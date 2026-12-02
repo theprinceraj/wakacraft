@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-
 import { makeSignature } from 'better-auth/crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -21,9 +19,6 @@ import { mongoLeaderboardCacheService } from '@/lib/mongo/leaderboard-cache/lead
 import { mongoLeaderboardMemberService } from '@/lib/mongo/leaderboard-member/leaderboard-member.service';
 import { mongoLeaderboardService } from '@/lib/mongo/leaderboard/leaderboard.service';
 import { mongoMachineService } from '@/lib/mongo/machine/machine.service';
-import { mongoOAuthAppService } from '@/lib/mongo/oauth-app/oauth-app.service';
-import { mongoOAuthCodeService } from '@/lib/mongo/oauth-code/oauth-code.service';
-import { mongoOAuthTokenService } from '@/lib/mongo/oauth-token/oauth-token.service';
 import { mongoOrgDashboardService } from '@/lib/mongo/org-dashboard/org-dashboard.service';
 import { mongoOrgMemberService } from '@/lib/mongo/org-member/org-member.service';
 import { mongoOrgService } from '@/lib/mongo/org/org.service';
@@ -38,8 +33,6 @@ import { addDays, localDayBounds, todayIn } from '@/lib/util/Time';
 import { accountDeletionService } from '@/server/account/account-deletion.service';
 import { apiKeyService } from '@/server/api-key/api-key.service';
 import { leaderboardService } from '@/server/leaderboard/leaderboard.service';
-import { AuthorizeQuerySchema } from '@/server/oauth/oauth.request.dto';
-import { oauthService } from '@/server/oauth/oauth.service';
 import { orgService } from '@/server/org/org.service';
 import { rateLimitService } from '@/server/rate-limit/rate-limit.service';
 import { userProfileService } from '@/server/user/user-profile.service';
@@ -112,13 +105,6 @@ async function seed(userId: string, apiKey: string) {
 	await rateLimitService.consume(userId, 'aggregate');
 
 	const client = await mongoClientService.create({ userId, name: 'Acme', hourlyRate: 50 });
-	const app = await mongoOAuthAppService.create({
-		ownerId: userId,
-		name: `App ${n}`,
-		redirectUris: ['https://example.com/cb'],
-		clientId: `client-${userId}`,
-		clientSecretHash: `secret-${userId}`,
-	});
 	const expiresAt = new Date(Date.now() + 3_600_000);
 	await Promise.all([
 		mongoGoalService.create({ userId, delta: 'day', seconds: 3600 }),
@@ -165,28 +151,11 @@ async function seed(userId: string, apiKey: string) {
 			leaseUntil: new Date(Date.now() + 86_400_000),
 		}),
 		mongoRollupInvalidationService.create({ userId, date: addDays(yesterday, -5), at: new Date() }),
-		mongoOAuthCodeService.create({
-			codeHash: `code-${userId}`,
-			appId: app.id,
-			userId,
-			scopes: ['read_summaries'],
-			redirectUri: 'https://example.com/cb',
-			expiresAt,
-		}),
-		mongoOAuthTokenService.create({
-			appId: app.id,
-			userId,
-			scopes: ['read_summaries'],
-			accessTokenHash: `access-${userId}`,
-			refreshTokenHash: `refresh-${userId}`,
-			accessExpiresAt: expiresAt,
-		}),
 	]);
-	return { appId: app.id };
 }
 
 /** Per-user document counts across every collection that references a user. */
-async function countsFor(userId: string, appId?: string) {
+async function countsFor(userId: string) {
 	const byUser = { userId };
 	const entries = await Promise.all(
 		Object.entries({
@@ -205,9 +174,6 @@ async function countsFor(userId: string, appId?: string) {
 			wakatimeImports: mongoWakatimeImportService.count(byUser),
 			clients: mongoClientService.count(byUser),
 			invoices: mongoInvoiceService.count(byUser),
-			oauthApps: mongoOAuthAppService.count({ ownerId: userId }),
-			oauthCodes: mongoOAuthCodeService.count({ $or: [byUser, ...(appId ? [{ appId }] : [])] }),
-			oauthTokens: mongoOAuthTokenService.count({ $or: [byUser, ...(appId ? [{ appId }] : [])] }),
 			// What seed() fills: `aggregate:<id>:<window>` and `heartbeats:<id>:<window>`.
 			rateLimits: mongoRateLimitService.count({ key: { $regex: `^(aggregate|heartbeats):${userId}:` } }),
 			leaderboards: mongoLeaderboardService.count({ ownerId: userId }),
@@ -248,20 +214,11 @@ describe('account deletion', () => {
 	it('removes the user and everything they own, and leaves other users alone', async () => {
 		const gone = await makeUser('del-gone');
 		const kept = await makeUser('del-kept');
-		const { appId } = await seed(gone.userId, gone.apiKey);
-		const keptApp = await seed(kept.userId, kept.apiKey);
-		const keptBefore = await countsFor(kept.userId, keptApp.appId);
-		// Another user's token for the deleted user's app goes with the app.
-		const foreignToken = await mongoOAuthTokenService.create({
-			appId,
-			userId: kept.userId,
-			scopes: ['read_summaries'],
-			accessTokenHash: `foreign-${kept.userId}`,
-			refreshTokenHash: `foreign-refresh-${kept.userId}`,
-			accessExpiresAt: new Date(Date.now() + 3_600_000),
-		});
+		await seed(gone.userId, gone.apiKey);
+		await seed(kept.userId, kept.apiKey);
+		const keptBefore = await countsFor(kept.userId);
 
-		const before = await countsFor(gone.userId, appId);
+		const before = await countsFor(gone.userId);
 		for (const [name, count] of Object.entries(before)) {
 			if (!['leaderboards', 'leaderboardMembers', 'orgMembers'].includes(name)) {
 				expect(count, `seeded ${name}`).toBeGreaterThan(0);
@@ -272,13 +229,12 @@ describe('account deletion', () => {
 		expect(status).toBe(200);
 		expect(json).toMatchObject({ success: true });
 
-		const after = await countsFor(gone.userId, appId);
+		const after = await countsFor(gone.userId);
 		for (const [name, count] of Object.entries(after)) expect(count, name).toBe(0);
-		expect(await mongoOAuthTokenService.exists({ id: foreignToken.id })).toBe(false);
 		expect(await authUser(gone.userId)).toBeNull();
 		expect(await (await auth.$context).internalAdapter.listSessions(gone.userId)).toEqual([]);
 
-		expect(await countsFor(kept.userId, keptApp.appId)).toEqual({
+		expect(await countsFor(kept.userId)).toEqual({
 			...keptBefore,
 			// Other users' rate-limit windows keep counting on their own; only compare that they still exist.
 			rateLimits: expect.any(Number),
@@ -417,47 +373,13 @@ describe('account deletion', () => {
 		expect(await authUser(userId)).not.toBeNull();
 	});
 
-	it('refuses to issue credentials for a deleted user', async () => {
+	it('refuses to issue API keys for a deleted user', async () => {
 		const { userId } = await makeUser('del-mint');
-		const owner = await makeUser('del-mint-app');
-		const { data: app } = await oauthService.createApp(owner.userId, {
-			name: 'Minter',
-			redirectUris: ['https://example.com/cb'],
-		});
 		expect((await deleteViaAuth(userId)).status).toBe(200);
 
 		// What a stale cookie-cached session on another device would still try.
 		await expect(apiKeyService.create(userId, 'Late key')).rejects.toMatchObject({ status: 401 });
-		const query = AuthorizeQuerySchema.parse({
-			client_id: app.client_id,
-			redirect_uri: 'https://example.com/cb',
-			response_type: 'code',
-			scope: 'read_summaries',
-		});
-		await expect(oauthService.approve(userId, query)).rejects.toMatchObject({ status: 401 });
 		expect(await mongoApiKeyService.count({ userId })).toBe(0);
-		expect(await mongoOAuthCodeService.count({ userId })).toBe(0);
-
-		// A code that slipped in before the account went can't be exchanged for tokens either.
-		const code = 'late-code';
-		await mongoOAuthCodeService.create({
-			codeHash: createHash('sha256').update(code).digest('hex'),
-			appId: app.id,
-			userId,
-			scopes: ['read_summaries'],
-			redirectUri: 'https://example.com/cb',
-			expiresAt: new Date(Date.now() + 600_000),
-		});
-		await expect(
-			oauthService.exchange({
-				grant_type: 'authorization_code',
-				client_id: app.client_id,
-				client_secret: app.client_secret,
-				code,
-				redirect_uri: 'https://example.com/cb',
-			}),
-		).rejects.toMatchObject({ code: 'invalid_grant', status: 401 });
-		expect(await mongoOAuthTokenService.count({ userId })).toBe(0);
 	});
 
 	it('sweeps up data written between the two passes', async () => {
@@ -525,7 +447,7 @@ describe('account deletion', () => {
 		const other = await makeUser('del-limits-x');
 		const expiresAt = new Date(Date.now() + 3_600_000);
 		const window = 1_700_000_000_000;
-		const mine = [`aggregate:${userId}:${window}`, `heartbeats:${userId}:oauth:app-1:${window}`];
+		const mine = [`aggregate:${userId}:${window}`, `heartbeats:${userId}:${window}`];
 		// An id that starts with the deleted one, and another user.
 		const theirs = [`aggregate:${userId}0:${window}`, `heartbeats:${other.userId}:${window}`];
 		for (const key of [...mine, ...theirs]) await mongoRateLimitService.increment(key, 1, expiresAt);

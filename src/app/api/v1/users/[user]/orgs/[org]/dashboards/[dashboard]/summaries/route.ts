@@ -7,7 +7,6 @@ export const GET = route(
 	{
 		auth: 'required',
 		rateLimit: 'aggregate',
-		scope: 'read_orgs',
 		params: DashboardParamsSchema,
 		query: TeamSummariesQuerySchema,
 	},

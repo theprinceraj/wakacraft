@@ -5,7 +5,6 @@ import { POST as postDataDump } from '@/app/api/v1/users/[user]/data_dumps/route
 import { POST as postBulk } from '@/app/api/v1/users/[user]/heartbeats.bulk/route';
 import { GET as getSummaries } from '@/app/api/v1/users/[user]/summaries/route';
 import { GET as getShareChart } from '@/app/share/[username]/[chart]/route';
-import { rateLimitKey } from '@/lib/http/authenticate';
 import { connectMongo } from '@/lib/mongo/connection';
 import { mongoRateLimitService } from '@/lib/mongo/rate-limit/rate-limit.service';
 import { apiKeyService } from '@/server/api-key/api-key.service';
@@ -157,12 +156,5 @@ describe('rate limiting', () => {
 			expect((await share({ 'x-forwarded-for': '203.0.113.9, 10.0.0.1' })).status).toBe(429);
 			expect((await share({ 'x-forwarded-for': '198.51.100.3' })).status).toBe(404);
 		});
-	});
-
-	it('keys OAuth apps apart from the user and from each other', () => {
-		expect(rateLimitKey({ userId: 'u1', via: 'api_key' })).toBe('u1');
-		expect(rateLimitKey({ userId: 'u1', via: 'session' })).toBe('u1');
-		expect(rateLimitKey({ userId: 'u1', via: 'oauth', appId: 'a1', scopes: [] })).toBe('u1:oauth:a1');
-		expect(rateLimitKey({ userId: 'u1', via: 'oauth', appId: 'a2', scopes: [] })).toBe('u1:oauth:a2');
 	});
 });

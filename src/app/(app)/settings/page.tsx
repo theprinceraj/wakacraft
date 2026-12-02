@@ -8,7 +8,6 @@ import { ApiKeys } from '@/components/settings/api-keys';
 import { CustomRulesEditor } from '@/components/settings/custom-rules-editor';
 import { DeleteAccount } from '@/components/settings/delete-account';
 import { ImportExport } from '@/components/settings/import-export';
-import { AuthorizedApps, DeveloperApps } from '@/components/settings/oauth-apps';
 import { PreferencesForm } from '@/components/settings/preferences-form';
 import { PublicProfileForm } from '@/components/settings/public-profile-form';
 import { SettingsNav, type SettingsSection } from '@/components/settings/settings-nav';
@@ -19,7 +18,6 @@ import { getBaseUrl } from '@/lib/base-url';
 import { toApiKeyResponse } from '@/server/api-key/api-key.response.dto';
 import { apiKeyService } from '@/server/api-key/api-key.service';
 import { customRuleService } from '@/server/custom-rule/custom-rule.service';
-import { oauthService } from '@/server/oauth/oauth.service';
 import { projectService } from '@/server/project/project.service';
 import { userService } from '@/server/user/user.service';
 import { wakatimeImportService } from '@/server/wakatime-import/wakatime-import.service';
@@ -41,15 +39,13 @@ export default function SettingsPage() {
 
 async function Settings() {
 	const session = await requireSession('/settings');
-	const [user, keys, baseUrl, rules, projects, wakatimeImport, apps, authorizations] = await Promise.all([
+	const [user, keys, baseUrl, rules, projects, wakatimeImport] = await Promise.all([
 		userService.getCurrentUser(session.user.id),
 		apiKeyService.list(session.user.id),
 		getBaseUrl(),
 		customRuleService.list(session.user.id),
 		projectService.list(session.user.id),
 		wakatimeImportService.getStatus(session.user.id),
-		oauthService.listApps(session.user.id),
-		oauthService.listAuthorizations(session.user.id),
 	]);
 	const timezones = Intl.supportedValuesOf('timeZone');
 	if (!timezones.includes(user.timezone)) timezones.unshift(user.timezone);
@@ -63,8 +59,6 @@ async function Settings() {
 		...(showEmbed ? [{ id: 'embed', label: 'README embeds', group: 'Account' }] : []),
 		{ id: 'custom-rules', label: 'Custom rules', group: 'Data' },
 		{ id: 'import-export', label: 'Import and export', group: 'Data' },
-		{ id: 'authorized-apps', label: 'Authorized apps', group: 'Apps' },
-		{ id: 'developer-apps', label: 'Developer apps', group: 'Apps' },
 		{ id: 'delete-account', label: 'Delete account', group: 'Danger zone' },
 	];
 
@@ -148,19 +142,6 @@ async function Settings() {
 					>
 						<WakatimeImport initial={wakatimeImport.data} />
 						<ImportExport />
-					</Panel>
-
-					<Panel
-						id="authorized-apps"
-						className={SECTION}
-						label="Authorized apps"
-						description="Third-party apps you've allowed to read your data."
-					>
-						<AuthorizedApps initial={authorizations.data} />
-					</Panel>
-
-					<Panel id="developer-apps" className={SECTION} label="Developer apps">
-						<DeveloperApps initial={apps.data} baseUrl={baseUrl} />
 					</Panel>
 
 					<Panel

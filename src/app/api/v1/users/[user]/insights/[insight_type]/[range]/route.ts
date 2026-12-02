@@ -6,7 +6,6 @@ export const GET = route(
 	{
 		auth: 'required',
 		rateLimit: 'aggregate',
-		scope: 'read_stats',
 		params: InsightParamsSchema,
 		query: InsightQuerySchema,
 	},

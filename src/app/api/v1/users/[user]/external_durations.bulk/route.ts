@@ -9,7 +9,6 @@ import { externalDurationService } from '@/server/external-duration/external-dur
 export const POST = route(
 	{
 		auth: 'required',
-		scope: 'write_heartbeats',
 		params: UserParamSchema,
 		body: BulkExternalDurationsSchema,
 		status: 201,
@@ -23,7 +22,6 @@ export const POST = route(
 export const DELETE = route(
 	{
 		auth: 'required',
-		scope: 'write_heartbeats',
 		params: UserParamSchema,
 		body: DeleteExternalDurationsSchema,
 		status: 200,

@@ -7,7 +7,6 @@ export const POST = route(
 	{
 		auth: 'required',
 		rateLimit: 'aggregate',
-		scope: 'read_heartbeats',
 		params: UserParamSchema,
 		body: FileExpertsSchema,
 	},

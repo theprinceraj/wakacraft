@@ -13,9 +13,6 @@ import { mongoLeaderboardCacheService } from '@/lib/mongo/leaderboard-cache/lead
 import { mongoLeaderboardMemberService } from '@/lib/mongo/leaderboard-member/leaderboard-member.service';
 import { mongoLeaderboardService } from '@/lib/mongo/leaderboard/leaderboard.service';
 import { mongoMachineService } from '@/lib/mongo/machine/machine.service';
-import { mongoOAuthAppService } from '@/lib/mongo/oauth-app/oauth-app.service';
-import { mongoOAuthCodeService } from '@/lib/mongo/oauth-code/oauth-code.service';
-import { mongoOAuthTokenService } from '@/lib/mongo/oauth-token/oauth-token.service';
 import { mongoOrgDashboardService } from '@/lib/mongo/org-dashboard/org-dashboard.service';
 import { mongoOrgMemberService } from '@/lib/mongo/org-member/org-member.service';
 import { mongoOrgService } from '@/lib/mongo/org/org.service';
@@ -65,11 +62,9 @@ class AccountDeletionService {
 			mongoWakatimeImportService.deleteMany({ userId }),
 			mongoRuleJobService.deleteMany({ userId }),
 			mongoApiKeyService.deleteMany({ userId }),
-			mongoOAuthTokenService.deleteMany({ userId }),
-			mongoOAuthCodeService.deleteMany({ userId }),
 		]);
 
-		await Promise.all([this.deleteOrgs(userId, orgs), this.deleteLeaderboards(userId), this.deleteOAuthApps(userId)]);
+		await Promise.all([this.deleteOrgs(userId, orgs), this.deleteLeaderboards(userId)]);
 
 		await Promise.all([
 			mongoHeartbeatService.deleteMany({ userId }),
@@ -183,17 +178,6 @@ class AccountDeletionService {
 			mongoLeaderboardCacheService.deleteMany({ board: { $in: ownedIds } }),
 		]);
 		await mongoLeaderboardService.deleteMany({ id: { $in: ownedIds } });
-	}
-
-	/** Apps the user created, and every code and token issued for them. */
-	private async deleteOAuthApps(userId: string) {
-		const appIds = (await mongoOAuthAppService.find({ ownerId: userId }, ['id'])).map((app) => app.id);
-		if (!appIds.length) return;
-		await Promise.all([
-			mongoOAuthTokenService.deleteMany({ appId: { $in: appIds } }),
-			mongoOAuthCodeService.deleteMany({ appId: { $in: appIds } }),
-		]);
-		await mongoOAuthAppService.deleteMany({ id: { $in: appIds } });
 	}
 }
 

@@ -44,7 +44,7 @@ export default function PrivacyPage() {
 				</p>
 				<p>
 					From heartbeats we compute daily summaries, stats, goals, leaderboards and similar views. We also store the
-					things you create, such as API keys, custom rules, goals, invoices, clients, teams and OAuth apps.
+					things you create, such as API keys, custom rules, goals, invoices, clients and teams.
 				</p>
 			</section>
 
@@ -72,9 +72,9 @@ export default function PrivacyPage() {
 					You can export your heartbeats and daily summaries as data dumps from Settings at any time. You can also
 					delete your account yourself under Settings → Delete account. That immediately and permanently removes your
 					profile, sign-in, heartbeats and everything derived from them, API keys, goals, rules, imports, clients and
-					invoices, the leaderboards and OAuth apps you created, and teams where you are the only member. It also takes
-					you off other leaderboards and teams. A team you own that others belong to passes to another owner; if it has
-					none, delete the team or remove its other members first.
+					invoices, the leaderboards you created, and teams where you are the only member. It also takes you off other
+					leaderboards and teams. A team you own that others belong to passes to another owner; if it has none, delete
+					the team or remove its other members first.
 				</p>
 				<p>
 					For anything else about your data,{' '}

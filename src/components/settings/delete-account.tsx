@@ -17,7 +17,6 @@ const DELETED = [
 	'Clients and invoices',
 	'Leaderboards you own, and your place on others',
 	'Teams where you are the only member, and your membership of the rest',
-	'OAuth apps you created, and every app you authorized',
 	'Your profile and sign-in',
 ];
 

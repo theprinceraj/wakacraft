@@ -8,7 +8,6 @@ export const GET = route(
 	{
 		auth: 'optional',
 		rateLimit: 'aggregate',
-		scope: 'read_stats',
 		params: UserParamSchema,
 		query: StatsSettingsQuerySchema,
 	},
