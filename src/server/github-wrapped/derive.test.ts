@@ -141,7 +141,9 @@ describe('archetypes', () => {
 
 	it('names explorers by the repositories committed to', () => {
 		const repos = Array.from({ length: 12 }, (_, index) => repo(`octo/r${index}`, 2, 'Go'));
-		expect(archetypeOf([5, 5, 5, 5, 0, 5, 5], { commitContributionsByRepository: repos }).key).toBe('explorer');
+		const archetype = archetypeOf([5, 5, 5, 5, 0, 5, 5], { commitContributionsByRepository: repos });
+		expect(archetype.key).toBe('explorer');
+		expect(archetype.line).toMatch(/^You committed to \d+ repositories\./);
 	});
 });
 

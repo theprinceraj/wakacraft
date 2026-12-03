@@ -99,7 +99,8 @@ function levels(days: { date: string; count: number }[]): WrappedDay[] {
 	}));
 }
 
-const plural = (count: number, word: string) => `${count.toLocaleString('en-US')} ${word}${count === 1 ? '' : 's'}`;
+const plural = (count: number, word: string, pluralWord = `${word}s`) =>
+	`${count.toLocaleString('en-US')} ${count === 1 ? word : pluralWord}`;
 
 /** The first archetype whose bar the year clears, most distinctive first, so each reads as earned. */
 export function pickArchetype(stats: Omit<GithubWrapped, 'archetype'>): Archetype {
@@ -147,7 +148,7 @@ export function pickArchetype(stats: Omit<GithubWrapped, 'archetype'>): Archetyp
 		return {
 			key: 'explorer',
 			title: 'The Explorer',
-			line: `You committed to ${plural(stats.reposWithCommits, 'repository')}. Restless, curious, everywhere.`,
+			line: `You committed to ${plural(stats.reposWithCommits, 'repository', 'repositories')}. Restless, curious, everywhere.`,
 		};
 	}
 	if (stats.bestDay && average > 0 && stats.bestDay.count >= average * 8) {
