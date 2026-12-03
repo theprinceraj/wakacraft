@@ -85,7 +85,12 @@ export const auth = betterAuth({
 				// The demo user has no account, so nobody can sign in as it. Account linking matches users by email, so
 				// refuse to attach one to it should its address ever be claimed.
 				before: async (account) => {
-					const { userProfileService } = await import('@/server/user/user-profile.service');
+					const [{ connectMongo }, { userProfileService }] = await Promise.all([
+						import('@/lib/mongo/connection'),
+						import('@/server/user/user-profile.service'),
+					]);
+					// Mongoose connects separately from Better Auth's driver; without this a cold instance times out.
+					await connectMongo();
 					if (await userProfileService.isDemo(account.userId)) {
 						throw new APIError('FORBIDDEN', { message: 'The demo account cannot be signed in to' });
 					}
@@ -96,7 +101,11 @@ export const auth = betterAuth({
 			create: {
 				after: async (user) => {
 					// Imported lazily so the auth module stays free of Mongoose at build time.
-					const { userProfileService } = await import('@/server/user/user-profile.service');
+					const [{ connectMongo }, { userProfileService }] = await Promise.all([
+						import('@/lib/mongo/connection'),
+						import('@/server/user/user-profile.service'),
+					]);
+					await connectMongo();
 					await userProfileService.ensureProfile(user.id);
 				},
 			},
