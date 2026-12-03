@@ -61,6 +61,9 @@ The full feature-parity plan is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Deploying to Vercel
 
+Using a coding agent? Ask it to follow [SELF-HOSTING.md](SELF-HOSTING.md). That runbook covers Vercel or your own
+server, the GitHub OAuth app, every environment variable, the nightly cron and how to check that it all works.
+
 1. Create a MongoDB Atlas cluster and copy the connection string.
 2. Import the repo into Vercel and set `MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (your public URL),
    `MONGODB_TRANSACTIONS=true`, `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` (OAuth app callback

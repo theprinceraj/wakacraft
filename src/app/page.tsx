@@ -1,6 +1,4 @@
 import { ArrowUpRight, Check } from 'lucide-react';
-import { connection } from 'next/server';
-import { Suspense } from 'react';
 
 import { ActivityHeatmap, HEATMAP_WEEKS } from '@/components/landing/activity-heatmap';
 import { HeroDiagram } from '@/components/landing/hero-diagram';
@@ -59,12 +57,8 @@ function TextLink({ href, children }: { href: string; children: React.ReactNode 
 	);
 }
 
-/** The demo profile link, read per request so DEMO_USERNAME set at runtime applies; absent when there is no demo. */
-async function DemoLink() {
-	await connection();
-	const username = process.env.DEMO_USERNAME?.trim().toLowerCase();
-	return username ? <TextLink href={`/@${encodeURIComponent(username)}`}>See a live demo</TextLink> : null;
-}
+/** The self-hosting runbook, written so a coding agent can follow it from just this link. */
+const SELF_HOST_GUIDE_URL = `${REPO_URL}/blob/main/SELF-HOSTING.md`;
 
 export default function HomePage() {
 	return (
@@ -84,10 +78,7 @@ export default function HomePage() {
 						</p>
 						<div className="mt-9 flex flex-wrap items-center gap-6">
 							<StartPill signedOut="Start tracking free" />
-							<Suspense fallback={null}>
-								<DemoLink />
-							</Suspense>
-							<TextLink href="#how-it-works">see how it works</TextLink>
+							<TextLink href={SELF_HOST_GUIDE_URL}>Self-host using agent</TextLink>
 						</div>
 					</div>
 					<div className="max-lg:hidden">
@@ -223,7 +214,7 @@ export default function HomePage() {
 						</ul>
 						<div className="mt-10 flex flex-wrap items-center gap-6">
 							<StartPill signedOut="Start tracking free" />
-							<TextLink href={REPO_URL}>or self-host it</TextLink>
+							<TextLink href={SELF_HOST_GUIDE_URL}>or self-host it</TextLink>
 						</div>
 					</div>
 					<div className="flex min-h-72 flex-col justify-between rounded-[28px] bg-ember p-8 text-primary-foreground">
