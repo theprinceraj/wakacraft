@@ -1,4 +1,11 @@
 export {
+	AgentTurnZodSchema,
+	type IAgentTurnZodSchema,
+	type IAgentTurnZodSchemaInput,
+	PartialAgentTurnZodSchema,
+	type IPartialAgentTurnZodSchema,
+} from './agent-turn.dto';
+export {
 	ApiKeyZodSchema,
 	type IApiKeyZodSchema,
 	type IApiKeyZodSchemaInput,

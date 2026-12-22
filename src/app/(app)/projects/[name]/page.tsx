@@ -88,8 +88,20 @@ async function Project({ params, searchParams }: PageProps<'/projects/[name]'>) 
 				range={<RangePicker value={slug} />}
 				overview={
 					<div className="flex flex-col gap-4">
-						<StatRow>
-							<StatTile label={formatRangeLabel(view.range.label)} value={formatDuration(totals.seconds)} accent />
+						<StatRow className={totals.agentSeconds ? 'md:grid-cols-5' : undefined}>
+							<StatTile
+								label={formatRangeLabel(view.range.label)}
+								value={formatDuration(totals.seconds)}
+								accent
+								className={totals.agentSeconds ? 'max-md:col-span-2' : undefined}
+							/>
+							{totals.agentSeconds ? (
+								<StatTile
+									label="Agent time"
+									value={formatDuration(totals.agentSeconds)}
+									hint="Parallel sessions add up"
+								/>
+							) : null}
 							<StatTile
 								label="Daily average"
 								value={formatDuration(totals.dailyAverageSeconds)}

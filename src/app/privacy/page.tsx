@@ -45,6 +45,10 @@ export default function PrivacyPage() {
 					can reveal the names of your projects and folders. We do not store file contents.
 				</p>
 				<p>
+					The Claude Code plugin also sends when each agent turn started, paused and ended, with its session id, project
+					and branch. It never sends your prompts, the agent&apos;s replies, or commands and their output.
+				</p>
+				<p>
 					From heartbeats we compute daily summaries, stats, goals, leaderboards and similar views. We also store the
 					things you create, such as API keys, custom rules, goals, invoices, clients and teams.
 				</p>

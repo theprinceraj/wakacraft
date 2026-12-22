@@ -13,3 +13,21 @@ export function seriesColor(index: number, name?: string): string {
 export function projectColor(name: string, index: number, colors: Record<string, string | null>): string {
 	return colors[name] ?? seriesColor(index, name);
 }
+
+/**
+ * Colors for a second chart of projects next to a first one: projects in both keep the color they have in `shown`, and
+ * the others take the palette slots that are left.
+ */
+export function colorsAlongside(
+	names: string[],
+	shown: string[],
+	colors: Record<string, string | null>,
+): Record<string, string | null> {
+	const result = { ...colors };
+	shown.forEach((name, index) => (result[name] = projectColor(name, index, colors)));
+	const free = Array.from({ length: PALETTE_SIZE }, (_, index) => seriesColor(index)).filter(
+		(color) => !names.some((name) => shown.includes(name) && result[name] === color),
+	);
+	for (const name of names) if (!shown.includes(name) && name !== 'Other') result[name] ??= free.shift() ?? null;
+	return result;
+}

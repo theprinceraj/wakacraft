@@ -25,3 +25,6 @@ export const MAX_HEARTBEATS_PER_BULK = 100;
 
 /** Older heartbeats are rejected, matching WakaTime's offline-queue window. */
 export const MAX_HEARTBEAT_AGE_DAYS = 365;
+
+/** Agent turns per bulk request, each an upsert of its own. */
+export const MAX_AGENT_TURNS_PER_BULK = 100;

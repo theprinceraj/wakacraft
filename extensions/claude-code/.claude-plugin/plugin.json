@@ -1,0 +1,26 @@
+{
+	"name": "wakacraft",
+	"displayName": "wakacraft",
+	"version": "0.1.0",
+	"description": "Records how long Claude Code works on each project and shows it on your wakacraft dashboard.",
+	"author": { "name": "wakacraft" },
+	"homepage": "https://wakacraft.tech",
+	"repository": "https://github.com/theprinceraj/wakacraft",
+	"license": "AGPL-3.0-only",
+	"keywords": ["time tracking", "wakatime", "productivity"],
+	"userConfig": {
+		"api_key": {
+			"type": "string",
+			"title": "wakacraft API key",
+			"description": "Create one under Settings → API keys. Leave empty if wakacraft's VS Code or Zed extension is already set up on this machine.",
+			"sensitive": true,
+			"required": false
+		},
+		"api_url": {
+			"type": "string",
+			"title": "Server URL",
+			"description": "Only for self-hosted wakacraft, e.g. https://time.example.com/api/v1",
+			"required": false
+		}
+	}
+}

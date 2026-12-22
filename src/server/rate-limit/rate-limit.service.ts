@@ -18,6 +18,11 @@ export const LIMITS = {
 	 */
 	heartbeats: { limit: 5000, windowSeconds: 600 },
 	/**
+	 * Agent turns. A running session sends about one a minute; importing past sessions sends up to a year of them at
+	 * once, and the importer waits out `Retry-After`. Kept apart from heartbeats so that an import can't block coding.
+	 */
+	agent_turns: { limit: 20_000, windowSeconds: 600 },
+	/**
 	 * Requests to the aggregating reads (summaries, durations, stats, insights, goals, all-time, status bar). Plugins
 	 * run wakatime-cli `--today` about once a minute per editor window and status-bar widgets poll on a similar
 	 * cadence, so even ten open editors plus a widget stay near 120 per window: 1200 (2/s sustained) is 10x that.

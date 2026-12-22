@@ -1,4 +1,5 @@
 import { ConflictException, ForbiddenException } from '@/lib/http/errors';
+import { mongoAgentTurnService } from '@/lib/mongo/agent-turn/agent-turn.service';
 import { mongoApiKeyService } from '@/lib/mongo/api-key/api-key.service';
 import { mongoClientService } from '@/lib/mongo/client/client.service';
 import { mongoCustomRuleService } from '@/lib/mongo/custom-rule/custom-rule.service';
@@ -68,6 +69,7 @@ class AccountDeletionService {
 
 		await Promise.all([
 			mongoHeartbeatService.deleteMany({ userId }),
+			mongoAgentTurnService.deleteMany({ userId }),
 			mongoProjectService.deleteMany({ userId }),
 			mongoMachineService.deleteMany({ userId }),
 			mongoUserAgentService.deleteMany({ userId }),

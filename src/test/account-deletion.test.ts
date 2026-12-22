@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { POST as postBulk } from '@/app/api/v1/users/[user]/heartbeats.bulk/route';
 import { GET as getSummaries } from '@/app/api/v1/users/[user]/summaries/route';
 import { auth } from '@/lib/auth/auth';
+import { mongoAgentTurnService } from '@/lib/mongo/agent-turn/agent-turn.service';
 import { mongoApiKeyService } from '@/lib/mongo/api-key/api-key.service';
 import { mongoClientService } from '@/lib/mongo/client/client.service';
 import { connectMongo } from '@/lib/mongo/connection';
@@ -138,6 +139,14 @@ async function seed(userId: string, apiKey: string) {
 			startTime: t0,
 			endTime: t0 + 600,
 		}),
+		mongoAgentTurnService.create({
+			userId,
+			turnId: `turn-${n}`,
+			sessionId: `session-${n}`,
+			startTime: t0,
+			endTime: t0 + 600,
+			segments: [{ start: t0, end: t0 + 600 }],
+		}),
 		mongoDataDumpService.create({ userId, type: 'heartbeats', expiresAt }),
 		mongoWakatimeImportService.create({
 			userId,
@@ -160,6 +169,7 @@ async function countsFor(userId: string) {
 	const entries = await Promise.all(
 		Object.entries({
 			heartbeats: mongoHeartbeatService.count(byUser),
+			agentTurns: mongoAgentTurnService.count(byUser),
 			projects: mongoProjectService.count(byUser),
 			machines: mongoMachineService.count(byUser),
 			userAgents: mongoUserAgentService.count(byUser),

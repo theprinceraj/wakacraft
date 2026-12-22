@@ -42,6 +42,8 @@ WakaTime plugins without interfering:
 
 - [VS Code](https://marketplace.visualstudio.com/items?itemName=wakacraft.wakacraft) (and Cursor, Windsurf, VSCodium): install from the Marketplace ([source](extensions/vscode))
 - [Zed](extensions/zed): not in the Zed registry yet; install it as a dev extension
+- [Claude Code](extensions/claude-code): records **agent time**, how long Claude works on each project. Run
+  `/plugin install wakacraft --marketplace theprinceraj/wakacraft` in Claude Code
 
 ## What works today
 
@@ -55,6 +57,7 @@ WakaTime plugins without interfering:
 | Editor/OS detection from plugin user agents (VS Code, Cursor, JetBrains IDEs, Neovim, …)                                                                          | ✅     |
 | AI coding fields (AI vs human line changes, tokens, sessions)                                                                                                     | ✅     |
 | Dashboard: stat tiles, 12-month heatmap, daily stacked chart, timeline, language/editor donuts, weekdays, projects, categories, machines                          | ✅     |
+| Agent time from the Claude Code plugin: `POST agent_turns.bulk`, `GET agent_summaries`, on the dashboard and project pages                                        | ✅     |
 | CORS for browser-extension plugins                                                                                                                                | ✅     |
 
 The full feature-parity plan is in [docs/ROADMAP.md](docs/ROADMAP.md).

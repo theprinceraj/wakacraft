@@ -1,4 +1,5 @@
 import { eachDate, todayIn } from '@/lib/util/Time';
+import { agentTurnService } from '@/server/agent-turn/agent-turn.service';
 import { DashboardRanges, type Breakdown, type DashboardRangeSlug } from '@/server/dashboard/dashboard.service';
 import { loadDayTotals } from '@/server/stats/day-totals';
 import { type StatTotal } from '@/server/stats/engine';
@@ -23,6 +24,8 @@ export interface ProjectDetailView {
 		dailyAverageSeconds: number;
 		aiLineChanges: number;
 		humanLineChanges: number;
+		/** Time coding agents worked on the project; parallel sessions add up, so it isn't part of `seconds`. */
+		agentSeconds: number;
 	};
 	/** Daily seconds stacked by the project's top languages (rest folded into "Other"). */
 	daily: { date: string; total: number; series: Record<string, number> }[];
@@ -54,7 +57,10 @@ class ProjectDetailService {
 		const dates = eachDate(range.start, range.end);
 
 		// Filtered by project, so branches and entities (files) are tallied too; never served from rollups.
-		const totals = await loadDayTotals(userId, dates, settings, { project: project.name });
+		const [totals, agentTime] = await Promise.all([
+			loadDayTotals(userId, dates, settings, { project: project.name }),
+			agentTurnService.getTime(userId, dates, settings.timezone, project.name),
+		]);
 		const days = dates.map((date) => totals.get(date)!);
 		const total = sumTotals(days);
 		const active = days.filter((day) => day.totalSeconds > 0).length;
@@ -79,6 +85,7 @@ class ProjectDetailService {
 				dailyAverageSeconds: active ? total.totalSeconds / active : 0,
 				aiLineChanges: total.aiLineChanges,
 				humanLineChanges: total.humanLineChanges,
+				agentSeconds: agentTime.totalSeconds,
 			},
 			daily: dates.map((date, index) => {
 				const series: Record<string, number> = Object.fromEntries(seriesNames.map((name) => [name, 0]));
