@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/app/page-header';
 import { PageSkeleton } from '@/components/app/states';
 import { ActivityHeatmap } from '@/components/dashboard/activity-heatmap';
 import { BreakdownBar } from '@/components/dashboard/breakdown-bar';
-import { projectColor, seriesColor } from '@/components/dashboard/colors';
+import { colorsAlongside, projectColor, seriesColor } from '@/components/dashboard/colors';
 import { DailyChart } from '@/components/dashboard/daily-chart';
 import { FirstRun } from '@/components/dashboard/first-run';
 import { Panel, PanelEmpty } from '@/components/dashboard/panel';
@@ -62,6 +62,8 @@ async function Dashboard({ searchParams }: Pick<PageProps<'/dashboard'>, 'search
 	}
 
 	const colorFor = (name: string, index: number) => projectColor(name, index, view.projectColors);
+	const agentColors = colorsAlongside(view.agent.seriesNames, view.seriesNames, view.projectColors);
+	const agentColorFor = (name: string, index: number) => projectColor(name, index, agentColors);
 	const rangeLabel = formatRangeLabel(view.range.label);
 
 	return (
@@ -153,6 +155,29 @@ async function Dashboard({ searchParams }: Pick<PageProps<'/dashboard'>, 'search
 						<BreakdownBar items={view.languages} />
 					</Panel>
 				</div>
+
+				{view.agent.seconds > 0 ? (
+					<div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+						<Panel
+							label="Agent time"
+							description={`${formatDuration(view.agent.seconds)}, separate from coding time`}
+							className="lg:col-span-8"
+						>
+							{view.range.days === 1 ? (
+								<BreakdownBar items={view.agent.projects} colorFor={agentColorFor} barClassName="h-3" />
+							) : (
+								<DailyChart daily={view.agent.daily} seriesNames={view.agent.seriesNames} projectColors={agentColors} />
+							)}
+						</Panel>
+						<Panel label="Agent time by project" description="Parallel sessions add up" className="lg:col-span-4">
+							<RankedList
+								items={view.agent.projects}
+								limit={6}
+								hrefFor={(name) => `/projects/${encodeURIComponent(name)}`}
+							/>
+						</Panel>
+					</div>
+				) : null}
 
 				<div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
 					<Panel id={TIMELINE_ID} label="Timeline" className="scroll-mt-20 lg:col-span-8">

@@ -9,6 +9,9 @@ const VSCODE_EXTENSION_URL = 'https://marketplace.visualstudio.com/items?itemNam
 /** Not in Zed's extension registry yet; installed as a dev extension from the repository. */
 const ZED_EXTENSION_URL = 'https://github.com/theprinceraj/wakacraft/tree/main/extensions/zed';
 
+const CLAUDE_CODE_PLUGIN_URL = 'https://github.com/theprinceraj/wakacraft/tree/main/extensions/claude-code';
+const CLAUDE_CODE_INSTALL = '/plugin install wakacraft --marketplace theprinceraj/wakacraft';
+
 const code = 'font-mono text-xs';
 
 /** The Zed extension already defaults to the hosted instance; self-hosted ones need `api-url` spelled out. */
@@ -41,7 +44,25 @@ export function EditorSetup({ apiUrl, apiKey }: { apiUrl: string; apiKey?: strin
 					<ExtensionLink href={ZED_EXTENSION_URL} />
 				</div>
 			</div>
+			<ClaudeCodeSetup />
 			<EditorConfigs apiUrl={apiUrl} apiKey={apiKey} />
+		</div>
+	);
+}
+
+/** Claude Code isn't an editor: its plugin records how long each agent works, on top of the usual heartbeats. */
+function ClaudeCodeSetup() {
+	return (
+		<div className="min-w-0">
+			<p className="text-sm font-semibold">Claude Code</p>
+			<p className="mt-0.5 max-w-[64ch] text-[13px] text-muted-foreground">
+				Tracks how long Claude works on each project, even when several sessions run at once. Run this in Claude Code.
+				It asks for your key, which you can skip if VS Code or Zed is already connected on this machine.{' '}
+				<a href={CLAUDE_CODE_PLUGIN_URL} target="_blank" rel="noreferrer" className="underline underline-offset-3">
+					What it sends
+				</a>
+			</p>
+			<CopyBlock text={CLAUDE_CODE_INSTALL} label="Copy install command" />
 		</div>
 	);
 }

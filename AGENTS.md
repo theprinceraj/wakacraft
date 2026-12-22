@@ -66,6 +66,8 @@ src/
 5. **Time accounting lives in `src/server/stats/engine.ts`** (pure, tested). A gap ≤ keystroke timeout is credited
    to the earlier heartbeat; credit is clipped at range end. Past days are cached in `DailySummary` rollups;
    ingestion deletes rollups for the affected dates. Don't compute durations anywhere else.
+   Agent time (`AgentTurn`, from `extensions/claude-code`) is separate: parallel sessions add up, so never mix it into
+   coding totals, which stay comparable with WakaTime.
 6. **Dates are local calendar strings** (`YYYY-MM-DD` in the user's timezone); convert with `util/Time.ts`
    (`localDayBounds`, `localDateOf`). Never use `new Date().toISOString().slice(0, 10)` for a user's "today".
 7. **UI tokens live in `globals.css`.** Light cream is the default theme; dark is opt-in. Build pages from `Panel`, `StatTile`, `PageHeader`, `Segmented`

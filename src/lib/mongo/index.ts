@@ -1,4 +1,5 @@
 // schemas
+export * from './schemas/agent-turn.schema';
 export * from './schemas/api-key.schema';
 export * from './schemas/client.schema';
 export * from './schemas/custom-rule.schema';
@@ -28,6 +29,7 @@ export * from './schemas/wakatime-import.schema';
 export * from './connection';
 
 // services
+export * from './agent-turn/agent-turn.service';
 export * from './api-key/api-key.service';
 export * from './client/client.service';
 export * from './custom-rule/custom-rule.service';

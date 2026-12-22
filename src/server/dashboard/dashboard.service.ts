@@ -1,6 +1,8 @@
+import { mongoAgentTurnService } from '@/lib/mongo/agent-turn/agent-turn.service';
 import { mongoHeartbeatService } from '@/lib/mongo/heartbeat/heartbeat.service';
 import { mongoProjectService } from '@/lib/mongo/project/project.service';
 import { addDays, eachDate, localDayBounds, todayIn, weekdayOf } from '@/lib/util/Time';
+import { agentTurnService } from '@/server/agent-turn/agent-turn.service';
 import { loadDayTotals } from '@/server/stats/day-totals';
 import { computeDurations, type DayTotals, type EngineHeartbeat, type StatTotal } from '@/server/stats/engine';
 import { resolveSummaryRange, type SummaryRangeName } from '@/server/stats/ranges';
@@ -32,6 +34,12 @@ export interface Breakdown {
 	percent: number;
 }
 
+export interface DailySeries {
+	date: string;
+	total: number;
+	series: Record<string, number>;
+}
+
 export interface TimelineBlock {
 	lane: string;
 	start: number;
@@ -56,8 +64,10 @@ export interface DashboardView {
 		humanLineChanges: number;
 	};
 	/** One row per day in range; `series` holds seconds per top project (rest folded into "Other"). */
-	daily: { date: string; total: number; series: Record<string, number> }[];
+	daily: DailySeries[];
 	seriesNames: string[];
+	/** Time coding agents worked in the range. Parallel sessions add up, so it is never part of the totals above. */
+	agent: { seconds: number; daily: DailySeries[]; seriesNames: string[]; projects: Breakdown[] };
 	projectColors: Record<string, string | null>;
 	projects: Breakdown[];
 	languages: Breakdown[];
@@ -72,7 +82,9 @@ export interface DashboardView {
 	timeline: { date: string; start: number; end: number; lanes: string[]; blocks: TimelineBlock[] };
 }
 
-export const toBreakdown = (items: StatTotal[], total: number): Breakdown[] =>
+type ProjectSeconds = Pick<StatTotal, 'name' | 'totalSeconds'>;
+
+export const toBreakdown = (items: ProjectSeconds[], total: number): Breakdown[] =>
 	items
 		.filter((item) => item.totalSeconds > 0)
 		.map((item) => ({
@@ -80,6 +92,23 @@ export const toBreakdown = (items: StatTotal[], total: number): Breakdown[] =>
 			seconds: item.totalSeconds,
 			percent: total > 0 ? (item.totalSeconds / total) * 100 : 0,
 		}));
+
+/** Stacks each day by the range's top projects, folding the rest into "Other". `ranked` is sorted, largest first. */
+function stackByProject(
+	days: { date: string; totalSeconds: number; projects: ProjectSeconds[] }[],
+	ranked: ProjectSeconds[],
+): { daily: DailySeries[]; seriesNames: string[] } {
+	const top = ranked.slice(0, TOP_SERIES).map((project) => project.name);
+	const daily = days.map(({ date, totalSeconds, projects }) => {
+		const series: Record<string, number> = Object.fromEntries(top.map((name) => [name, 0]));
+		for (const project of projects) {
+			if (project.name in series) series[project.name] += project.totalSeconds;
+			else series[OTHER_SERIES] = (series[OTHER_SERIES] ?? 0) + project.totalSeconds;
+		}
+		return { date, total: totalSeconds, series };
+	});
+	return { daily, seriesNames: ranked.length > TOP_SERIES ? [...top, OTHER_SERIES] : top };
+}
 
 function streaks(dates: string[], totals: Map<string, DayTotals>, today: string) {
 	let longest = 0;
@@ -115,21 +144,25 @@ class DashboardService {
 		const day = timelineDate && timelineDate <= today ? timelineDate : today;
 		const { start: dayStart, end: dayEnd } = localDayBounds(day, settings.timezone);
 
-		const [totals, timelineHeartbeats, afterTimeline, projectDocs, firstHeartbeat] = await Promise.all([
-			loadDayTotals(userId, windowDates, settings),
-			loadActivity(
-				userId,
-				dayStart,
-				dayEnd,
-				settings.writesOnly ? { isWrite: true } : {},
-				'time entity category project language',
-			) as Promise<EngineHeartbeat[]>,
-			firstActivityAtOrAfter(userId, dayEnd, settings.writesOnly ? { isWrite: true } : {}),
-			mongoProjectService.find({ userId }, ['name', 'color']),
-			mongoHeartbeatService.findFirst(userId),
-		]);
-
 		const rangeDates = eachDate(range.start, range.end);
+
+		const [totals, timelineHeartbeats, afterTimeline, projectDocs, firstHeartbeat, agentTurn, agentTime] =
+			await Promise.all([
+				loadDayTotals(userId, windowDates, settings),
+				loadActivity(
+					userId,
+					dayStart,
+					dayEnd,
+					settings.writesOnly ? { isWrite: true } : {},
+					'time entity category project language',
+				) as Promise<EngineHeartbeat[]>,
+				firstActivityAtOrAfter(userId, dayEnd, settings.writesOnly ? { isWrite: true } : {}),
+				mongoProjectService.find({ userId }, ['name', 'color']),
+				mongoHeartbeatService.findFirst(userId),
+				mongoAgentTurnService.findOne({ userId }, 'id'),
+				agentTurnService.getTime(userId, rangeDates, settings.timezone),
+			]);
+
 		const rangeDays = rangeDates.map((date) => totals.get(date)!);
 		const rangeTotal = sumTotals(rangeDays);
 		const active = rangeDays.filter((dayTotals) => dayTotals.totalSeconds > 0).length;
@@ -138,18 +171,6 @@ class DashboardService {
 			return seconds > (winner?.seconds ?? 0) ? { date, seconds } : winner;
 		}, null);
 		const { current, longest } = streaks(windowDates, totals, today);
-
-		const seriesNames = rangeTotal.projects.slice(0, TOP_SERIES).map((project) => project.name);
-		const hasOther = rangeTotal.projects.length > TOP_SERIES;
-		const daily = rangeDates.map((date) => {
-			const dayTotals = totals.get(date)!;
-			const series: Record<string, number> = Object.fromEntries(seriesNames.map((name) => [name, 0]));
-			for (const project of dayTotals.projects) {
-				if (project.name in series) series[project.name] += project.totalSeconds;
-				else series[OTHER_SERIES] = (series[OTHER_SERIES] ?? 0) + project.totalSeconds;
-			}
-			return { date, total: dayTotals.totalSeconds, series };
-		});
 
 		const weekdays = Array.from({ length: 7 }, (_, weekday) => ({ weekday, seconds: 0 }));
 		rangeDates.forEach((date, index) => {
@@ -167,7 +188,7 @@ class DashboardService {
 			timezone: settings.timezone,
 			weekStartDay: settings.weekStartDay,
 			range: { slug, label: range.text, start: range.start, end: range.end, days: rangeDates.length },
-			hasAnyActivity: firstHeartbeat !== null,
+			hasAnyActivity: firstHeartbeat !== null || agentTurn !== null,
 			totals: {
 				rangeSeconds: rangeTotal.totalSeconds,
 				todaySeconds: totals.get(today)?.totalSeconds ?? 0,
@@ -180,8 +201,15 @@ class DashboardService {
 				aiLineChanges: rangeTotal.aiLineChanges,
 				humanLineChanges: rangeTotal.humanLineChanges,
 			},
-			daily,
-			seriesNames: hasOther ? [...seriesNames, OTHER_SERIES] : seriesNames,
+			...stackByProject(
+				rangeDates.map((date) => ({ date, ...totals.get(date)! })),
+				rangeTotal.projects,
+			),
+			agent: {
+				seconds: agentTime.totalSeconds,
+				...stackByProject(agentTime.days, agentTime.projects),
+				projects: toBreakdown(agentTime.projects, agentTime.totalSeconds),
+			},
 			projectColors: Object.fromEntries(projectDocs.map((project) => [project.name, project.color ?? null])),
 			projects: toBreakdown(rangeTotal.projects, rangeTotal.totalSeconds),
 			languages: toBreakdown(rangeTotal.languages, rangeTotal.totalSeconds),

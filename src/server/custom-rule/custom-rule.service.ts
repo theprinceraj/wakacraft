@@ -1,4 +1,5 @@
 import { NotFoundException } from '@/lib/http/errors';
+import { mongoAgentTurnService } from '@/lib/mongo/agent-turn/agent-turn.service';
 import { mongoCustomRuleService } from '@/lib/mongo/custom-rule/custom-rule.service';
 import { mongoDailySummaryService } from '@/lib/mongo/daily-summary/daily-summary.service';
 import { mongoHeartbeatService } from '@/lib/mongo/heartbeat/heartbeat.service';
@@ -16,6 +17,13 @@ import type { ICustomRuleZodSchema, IRuleJobZodSchema } from '@/lib/mongo/zod';
 type RuleShape = Pick<ICustomRuleZodSchema, 'action' | 'source' | 'operation' | 'sourceValue'> & {
 	destinations: Pick<ICustomRuleZodSchema['destinations'][number], 'destination' | 'destinationValue'>[];
 };
+
+/** A project's first and last activity, in epoch seconds. */
+interface ActivityWindow {
+	name: string;
+	first: number;
+	last: number;
+}
 
 /** A rule's identity for change reporting: what it matches and what it does. */
 const signature = (rule: RuleShape) =>
@@ -113,6 +121,10 @@ class CustomRuleService {
 
 			for (const [index, rule] of rules.entries()) {
 				const filter = { userId, ...ruleFilter(rule) };
+				// Agent turns share the heartbeat field names; fields they lack never match and are never written.
+				if (rule.action === 'delete') await mongoAgentTurnService.deleteMany(filter);
+				else await mongoAgentTurnService.updateMany(filter, { $set: ruleUpdate(rule) });
+
 				if (rule.action === 'delete') deleted += (await mongoHeartbeatService.deleteMany(filter)).deletedCount;
 				else changed += (await mongoHeartbeatService.updateMany(filter, { $set: ruleUpdate(rule) })).modifiedCount;
 
@@ -148,17 +160,26 @@ class CustomRuleService {
 		}
 	}
 
-	/** Recomputes each project's activity window from heartbeats; projects left without heartbeats are removed. */
+	/** Recomputes each project's activity window from heartbeats and agent turns; projects left without any activity are removed. */
 	private async rebuildProjects(userId: string) {
-		const windows: { name: string; first: number; last: number }[] = await mongoHeartbeatService.aggregate([
+		const fromHeartbeats: ActivityWindow[] = await mongoHeartbeatService.aggregate([
 			{ $match: { userId, project: { $type: 'string', $ne: '' } } },
 			// eslint-disable-next-line no-restricted-syntax -- $group's grouping key must be named _id
 			{ $group: { _id: '$project', first: { $min: '$time' }, last: { $max: '$time' } } },
 			{ $project: { name: '$_id', first: 1, last: 1 } },
 		]);
+		const windows = new Map<string, ActivityWindow>();
+		for (const { name, first, last } of [...fromHeartbeats, ...(await mongoAgentTurnService.projectWindows(userId))]) {
+			const known = windows.get(name);
+			windows.set(name, {
+				name,
+				first: Math.min(first, known?.first ?? first),
+				last: Math.max(last, known?.last ?? last),
+			});
+		}
 
 		await Promise.all(
-			windows.map((window) =>
+			[...windows.values()].map((window) =>
 				mongoProjectService.updateOne(
 					{ userId, name: window.name },
 					{
@@ -169,7 +190,7 @@ class CustomRuleService {
 				),
 			),
 		);
-		await mongoProjectService.deleteMany({ userId, name: { $nin: windows.map((window) => window.name) } });
+		await mongoProjectService.deleteMany({ userId, name: { $nin: [...windows.keys()] } });
 	}
 }
 

@@ -1,0 +1,12 @@
+{
+	"name": "wakacraft",
+	"description": "Time tracking for coding agents, from wakacraft",
+	"owner": { "name": "wakacraft" },
+	"plugins": [
+		{
+			"name": "wakacraft",
+			"source": "./extensions/claude-code",
+			"description": "Records how long Claude Code works on each project and shows it on your wakacraft dashboard."
+		}
+	]
+}

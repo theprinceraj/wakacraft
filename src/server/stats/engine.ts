@@ -265,6 +265,42 @@ export function computeTotals(
 	};
 }
 
+export interface AgentTurnSpan {
+	project?: string | null;
+	segments: readonly { start: number; end: number }[];
+}
+
+export interface AgentTotals {
+	totalSeconds: number;
+	/** Largest first. */
+	projects: { name: string; totalSeconds: number }[];
+}
+
+/**
+ * Agent time in `[start, end)`. Unlike coding time, turns are added up rather than laid on one clock: two agents
+ * working side by side for an hour are two hours of agent time.
+ */
+export function computeAgentTotals(turns: readonly AgentTurnSpan[], start: number, end: number): AgentTotals {
+	const projects = new Map<string, number>();
+	let totalSeconds = 0;
+	for (const turn of turns) {
+		const seconds = turn.segments.reduce(
+			(sum, segment) => sum + Math.max(0, Math.min(segment.end, end) - Math.max(segment.start, start)),
+			0,
+		);
+		if (!seconds) continue;
+		totalSeconds += seconds;
+		const name = turn.project || UNKNOWN_PROJECT;
+		projects.set(name, (projects.get(name) ?? 0) + seconds);
+	}
+	return {
+		totalSeconds,
+		projects: [...projects]
+			.map(([name, seconds]) => ({ name, totalSeconds: seconds }))
+			.sort((a, b) => b.totalSeconds - a.totalSeconds || a.name.localeCompare(b.name)),
+	};
+}
+
 /** Element-wise sum of per-hour arrays. */
 export const mergeHours = (lists: readonly (readonly number[])[]) =>
 	Array.from({ length: 24 }, (_, hour) => lists.reduce((sum, list) => sum + (list[hour] ?? 0), 0));
